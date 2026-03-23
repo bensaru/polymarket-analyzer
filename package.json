@@ -1,6 +1,7 @@
 {
   "name": "polymarket-analyzer",
   "version": "1.0.0",
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "activity": "tsx src/get-activity.ts",
