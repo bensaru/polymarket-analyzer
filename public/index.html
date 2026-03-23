@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Polymarket Activity</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #0d0f14;
+      --surface: #161a22;
+      --surface-hover: #1e242e;
+      --border: #2a3140;
+      --text: #e6edf5;
+      --text-muted: #8b949e;
+      --accent: #7c3aed;
+      --accent-dim: #5b21b6;
+      --buy: #22c55e;
+      --sell: #ef4444;
+      --redeem: #f59e0b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      font-family: "Space Grotesk", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      margin: 0;
+      min-height: 100vh;
+      line-height: 1.5;
+    }
+    .container { max-width: 1100px; margin: 0 auto; padding: 2rem; }
+    h1 {
+      font-size: 1.75rem;
+      font-weight: 700;
+      margin-bottom: 0.5rem;
+      background: linear-gradient(135deg, #fff 40%, var(--accent));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    .sub { color: var(--text-muted); font-size: 0.9rem; margin-bottom: 1.5rem; }
+    .search { display: flex; gap: 0.75rem; margin-bottom: 2rem; flex-wrap: wrap; }
+    input {
+      flex: 1;
+      min-width: 200px;
+      padding: 0.75rem 1rem;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--surface);
+      color: var(--text);
+      font-family: inherit;
+    }
+    input::placeholder { color: var(--text-muted); }
+    button {
+      padding: 0.75rem 1.25rem;
+      border: none;
+      border-radius: 8px;
+      background: var(--accent);
+      color: white;
+      font-family: inherit;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    button:hover { background: var(--accent-dim); }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .error {
+      background: #3f1d1d;
+      border: 1px solid #7f2d2d;
+      color: #fca5a5;
+      padding: 1rem;
+      border-radius: 8px;
+      margin-bottom: 1rem;
+    }
+    .loader { text-align: center; padding: 2rem; color: var(--text-muted); }
+    .spinner { animation: spin 0.8s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .empty { color: var(--text-muted); padding: 2rem; text-align: center; }
+
+    .market-select-row { display: flex; align-items: center; gap: 1rem; margin-bottom: 1.5rem; flex-wrap: wrap; }
+    .market-select-row label { color: var(--text-muted); font-size: 0.9rem; }
+    select {
+      flex: 1;
+      min-width: 300px;
+      padding: 0.6rem 1rem;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--surface);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 0.9rem;
+      cursor: pointer;
+    }
+    select:focus { outline: none; border-color: var(--accent); }
+
+    .position-row {
+      display: grid;
+      grid-template-columns: 1fr 80px 80px 140px 40px;
+      gap: 1rem;
+      align-items: center;
+      padding: 1rem 1.25rem;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      margin-bottom: 1rem;
+    }
+    .position-row.header {
+      background: var(--surface-hover);
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+    }
+    .position-market {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+    .position-market img {
+      width: 40px;
+      height: 40px;
+      border-radius: 8px;
+      object-fit: cover;
+      background: var(--border);
+    }
+    .position-market .market-info { min-width: 0; }
+    .position-market .market-title { font-weight: 600; font-size: 0.95rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .position-market .outcome-badge {
+      display: inline-block;
+      margin-top: 0.25rem;
+      padding: 0.2em 0.5em;
+      border-radius: 4px;
+      font-size: 0.8rem;
+      background: rgba(124,58,237,0.25);
+      color: #a78bfa;
+    }
+    .position-market .shares { font-size: 0.8rem; color: var(--text-muted); margin-top: 0.15rem; }
+    .position-avg, .position-cur { font-family: "JetBrains Mono", monospace; font-size: 0.9rem; }
+    .position-value { font-family: "JetBrains Mono", monospace; font-size: 0.95rem; }
+    .position-value .pnl-line { font-size: 0.8rem; margin-top: 0.2rem; }
+    .position-value .pnl-line.positive { color: var(--buy); }
+    .position-value .pnl-line.negative { color: var(--sell); }
+    .position-link {
+      color: var(--text-muted);
+      text-decoration: none;
+      font-size: 1.1rem;
+      padding: 0.25rem;
+    }
+    .position-link:hover { color: var(--accent); }
+
+    .chart-section {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.25rem;
+      margin-bottom: 1.5rem;
+    }
+    .chart-section h3 { font-size: 1rem; margin-bottom: 1rem; color: var(--text-muted); }
+    .chart-wrap { position: relative; height: 280px; }
+
+    .market-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      margin-top: 1rem;
+    }
+    .market-header {
+      padding: 1rem 1.25rem;
+      background: var(--surface-hover);
+      border-bottom: 1px solid var(--border);
+    }
+    .market-title { font-weight: 600; font-size: 1rem; }
+    .market-link { display: inline-block; margin-top: 0.25rem; font-size: 0.8rem; color: var(--accent); text-decoration: none; }
+    .market-link:hover { text-decoration: underline; }
+    .events-table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
+    .events-table th, .events-table td { padding: 0.6rem 1rem; text-align: left; border-bottom: 1px solid var(--border); }
+    .events-table th { color: var(--text-muted); font-weight: 500; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em; }
+    .events-table tr:last-child td { border-bottom: none; }
+    .events-table tr:hover td { background: rgba(255,255,255,0.02); }
+    .badge { display: inline-block; padding: 0.2em 0.5em; border-radius: 4px; font-size: 0.75rem; font-weight: 600; }
+    .badge-buy { background: rgba(34,197,94,0.2); color: var(--buy); }
+    .badge-sell { background: rgba(239,68,68,0.2); color: var(--sell); }
+    .badge-redeem { background: rgba(245,158,11,0.2); color: var(--redeem); }
+    .mono { font-family: "JetBrains Mono", monospace; }
+
+    @media (max-width: 768px) {
+      .position-row { grid-template-columns: 1fr 60px 60px 100px 32px; gap: 0.5rem; font-size: 0.85rem; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Polymarket Activity</h1>
+    <p class="sub">View trading activity and P&L by market. Data fetched live from Polymarket API.</p>
+
+    <div class="search">
+      <input type="text" id="input" placeholder="Any Polymarket username or 0x address" />
+      <button id="fetch" type="button">Fetch</button>
+    </div>
+
+    <div id="error" class="error" style="display:none"></div>
+    <div id="content"></div>
+  </div>
+
+  <script>
+    const input = document.getElementById("input");
+    const fetchBtn = document.getElementById("fetch");
+    const errorEl = document.getElementById("error");
+    const content = document.getElementById("content");
+
+    function showError(msg) {
+      errorEl.textContent = msg;
+      errorEl.style.display = "block";
+    }
+    function hideError() { errorEl.style.display = "none"; }
+
+    function fmtDate(ts) {
+      const d = new Date(ts * 1000);
+      return d.toLocaleString("en-US", { timeZone: "America/New_York" });
+    }
+    function fmtUsdc(n) {
+      if (n >= 1000) return "$" + (n / 1000).toFixed(1) + "K";
+      return "$" + Number(n).toFixed(2);
+    }
+    function fmtCents(p) {
+      return Math.round((p || 0) * 100) + "¢";
+    }
+    function fmtPct(p) { return (p * 100).toFixed(0) + "%"; }
+
+    function escapeHtml(s) {
+      const d = document.createElement("div");
+      d.textContent = String(s ?? "");
+      return d.innerHTML;
+    }
+
+    let chartInstance = null;
+    function renderChart(m) {
+      const trades = m.events.filter(e => (e.type === "TRADE" && (e.side === "BUY" || e.side === "SELL")) || e.type === "REDEEM");
+      if (trades.length === 0) return;
+
+      trades.sort((a, b) => a.timestamp - b.timestamp);
+      const labels = trades.map(e => new Date(e.timestamp * 1000).toLocaleString("en-US", { timeZone: "America/New_York" }));
+      const prices = trades.map(e => e.type === "REDEEM" ? 1 : (e.price || 0));
+      const amounts = trades.map(e => e.usdcSize ?? e.size ?? 0);
+
+      const maxAmount = Math.max(...amounts.filter(a => a > 0), 1);
+      const minR = 4, maxR = 24;
+      const radiusFor = (amt) => amt > 0 ? minR + (amt / maxAmount) * (maxR - minR) : 6;
+
+      const buyData = trades.map((e, i) => e.type === "TRADE" && e.side === "BUY" ? { y: prices[i], amount: amounts[i] } : null);
+      const sellData = trades.map((e, i) => e.type === "TRADE" && e.side === "SELL" ? { y: prices[i], amount: amounts[i] } : null);
+      const redeemData = trades.map((e, i) => e.type === "REDEEM" ? { y: 1, amount: amounts[i] } : null);
+
+      const buyRadii = buyData.map((d, i) => d ? radiusFor(d.amount) : 0);
+      const sellRadii = sellData.map((d, i) => d ? radiusFor(d.amount) : 0);
+
+      const ctx = document.getElementById("tradeChart");
+      if (!ctx) return;
+      if (chartInstance) chartInstance.destroy();
+
+      chartInstance = new Chart(ctx, {
+        type: "line",
+        data: {
+          labels,
+          datasets: [
+            { label: "Price", data: prices, borderColor: "#7c3aed", backgroundColor: "rgba(124,58,237,0.1)", fill: true, tension: 0.3, pointRadius: 0 },
+            { label: "Buy", data: buyData.map(d => d ? d.y : null), pointRadius: buyRadii, pointHoverRadius: buyRadii.map(r => r + 4),
+              backgroundColor: "#22c55e", pointStyle: "circle", showLine: false },
+            { label: "Sell", data: sellData.map(d => d ? d.y : null), pointRadius: sellRadii, pointHoverRadius: sellRadii.map(r => r + 4),
+              backgroundColor: "#ef4444", pointStyle: "circle", showLine: false },
+            { label: "Redeem", data: redeemData.map(d => d ? d.y : null), pointRadius: 8, pointStyle: "star",
+              backgroundColor: "#f59e0b", showLine: false }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { labels: { color: "#8b949e" } },
+            tooltip: {
+              callbacks: {
+                afterLabel: (ctx) => {
+                  const i = ctx.dataIndex;
+                  const amt = amounts[i];
+                  if (amt > 0) return "Amount: " + fmtUsdc(amt);
+                  return "";
+                }
+              }
+            }
+          },
+          scales: {
+            x: { ticks: { color: "#8b949e", maxRotation: 45 }, grid: { color: "#2a3140" } },
+            y: { min: 0, max: 1.05, ticks: { color: "#8b949e", callback: v => (v * 100) + "%" }, grid: { color: "#2a3140" } }
+          }
+        }
+      });
+    }
+
+    function renderMarket(m) {
+      const url = m.eventSlug ? "https://polymarket.com/event/" + m.eventSlug : "#";
+      const icon = m.icon ? `<img src="${escapeHtml(m.icon)}" alt="" onerror="this.style.display='none'" />` : "";
+      const pnlClass = (m.pnl || 0) >= 0 ? "positive" : "negative";
+      const pnlStr = m.percentPnl != null ? fmtUsdc(m.pnl) + " (" + m.percentPnl.toFixed(1) + "%)" : fmtUsdc(m.pnl);
+
+      let positionRow = `
+        <div class="position-row">
+          <div class="position-market">
+            ${icon}
+            <div class="market-info">
+              <div class="market-title">${escapeHtml(m.title)}</div>
+              <div class="outcome-badge">${escapeHtml(m.outcome || "—")} ${fmtCents(m.avgPrice)}</div>
+              <div class="shares">${Number(m.size || 0).toLocaleString()} shares</div>
+            </div>
+          </div>
+          <div class="position-avg">${fmtCents(m.avgPrice)}</div>
+          <div class="position-cur">${fmtCents(m.curPrice)}</div>
+          <div class="position-value">
+            <div>${fmtUsdc(m.value || 0)}</div>
+            <div class="pnl-line ${pnlClass}">${pnlStr}</div>
+          </div>
+          <a href="${url}" target="_blank" class="position-link" title="View on Polymarket">↗</a>
+        </div>`;
+
+      let chartHtml = "";
+      const hasTrades = m.events.some(e => e.type === "TRADE" || e.type === "REDEEM");
+      if (hasTrades) {
+        chartHtml = `
+          <div class="chart-section">
+            <h3>Price &amp; Trades Over Time</h3>
+            <div class="chart-wrap"><canvas id="tradeChart"></canvas></div>
+          </div>`;
+      }
+
+      let tableRows = "";
+      for (const e of m.events) {
+        const action = e.type === "REDEEM" ? "REDEEM" : (e.side === "BUY" ? "BUY" : "SELL");
+        const badge = action === "BUY" ? "badge-buy" : action === "SELL" ? "badge-sell" : "badge-redeem";
+        const price = e.type === "REDEEM" ? "—" : fmtCents(e.price);
+        const usdc = e.usdcSize ?? e.size ?? 0;
+        tableRows += `
+          <tr>
+            <td class="mono">${fmtDate(e.timestamp)}</td>
+            <td><span class="badge ${badge}">${action}</span></td>
+            <td>${escapeHtml(e.outcome || "—")}</td>
+            <td class="mono">${price}</td>
+            <td class="mono">${Number(e.size || 0).toLocaleString()}</td>
+            <td class="mono">${usdc ? fmtUsdc(usdc) : "—"}</td>
+          </tr>`;
+      }
+
+      return positionRow + chartHtml + `
+        <div class="market-card">
+          <div class="market-header">
+            <div class="market-title">${escapeHtml(m.title)}</div>
+            <a class="market-link" href="${url}" target="_blank">View on Polymarket →</a>
+          </div>
+          <table class="events-table">
+            <thead><tr><th>Time</th><th>Action</th><th>Outcome</th><th>Price</th><th>Size</th><th>USDC</th></tr></thead>
+            <tbody>${tableRows}</tbody>
+          </table>
+        </div>`;
+    }
+
+    async function fetchActivity() {
+      const q = input.value.trim();
+      if (!q) return showError("Enter a username or address.");
+      hideError();
+      fetchBtn.disabled = true;
+      content.innerHTML = '<div class="loader"><span class="spinner">⏳</span> Loading...</div>';
+
+      try {
+        const res = await fetch("/api/activity?" + (q.startsWith("0x") ? "address=" : "user=") + encodeURIComponent(q));
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || res.statusText);
+
+        if (!data.markets || data.markets.length === 0) {
+          content.innerHTML = "<div class='empty'>No activity found.</div>";
+          return;
+        }
+
+        const totalPnl = data.markets.reduce((s, m) => s + (m.pnl || 0), 0);
+        const totalEvents = data.markets.reduce((s, m) => s + m.events.length, 0);
+
+        let html = `<p class="sub" style="margin-bottom:1rem">${data.markets.length} market(s) · ${totalEvents} events · Total P&L: <span style="color:${totalPnl>=0?'var(--buy)':'var(--sell)'}">${fmtUsdc(totalPnl)}</span></p>`;
+
+        html += `<div class="market-select-row"><label for="marketSelect">Market:</label><select id="marketSelect">`;
+        for (let i = 0; i < data.markets.length; i++) {
+          const m = data.markets[i];
+          const pnlStr = fmtUsdc(m.pnl || 0);
+          html += `<option value="${i}">${escapeHtml(m.title)} — ${pnlStr}</option>`;
+        }
+        html += `</select></div>`;
+
+        html += `
+          <div class="position-row header">
+            <div>MARKET</div>
+            <div>AVG</div>
+            <div>CURRENT</div>
+            <div>VALUE</div>
+            <div></div>
+          </div>`;
+
+        html += '<div id="marketDetail"></div>';
+        content.innerHTML = html;
+
+        const select = document.getElementById("marketSelect");
+        const detail = document.getElementById("marketDetail");
+        function updateDetail() {
+          const idx = parseInt(select.value, 10);
+          const m = data.markets[idx];
+          detail.innerHTML = renderMarket(m);
+          if (document.getElementById("tradeChart")) renderChart(m);
+        }
+        updateDetail();
+        select.addEventListener("change", updateDetail);
+      } catch (err) {
+        showError(err.message || "Failed to fetch activity.");
+        content.innerHTML = "";
+      } finally {
+        fetchBtn.disabled = false;
+      }
+    }
+
+    fetchBtn.addEventListener("click", fetchActivity);
+    input.addEventListener("keydown", (e) => e.key === "Enter" && fetchActivity());
+  </script>
+</body>
+</html>

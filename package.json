@@ -1,0 +1,23 @@
+{
+  "name": "polymarket-analyzer",
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "activity": "tsx src/get-activity.ts",
+    "analyze": "tsx src/get-activity.ts",
+    "dev": "tsx src/server.ts",
+    "start": "tsx src/server.ts",
+    "ui": "tsx src/server.ts",
+    "monitor": "tsx src/monitor.ts"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.5",
+    "express": "^4.21.0",
+    "node-telegram-bot-api": "^0.67.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "tsx": "^4.20.0",
+    "typescript": "^5.7.0"
+  }
+}
